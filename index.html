@@ -7,8 +7,8 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #050508;
-      color: #e2e8f0;
+      background: #05060b;
+      color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
       display: flex;
       flex-direction: column;
@@ -18,286 +18,377 @@
       overflow: hidden;
       padding: 16px;
     }
-    .title-box {
-      margin-bottom: 12px;
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      max-width: 520px;
+      width: 100%;
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 800;
+      color: #f1f5f9;
+      margin-bottom: 4px;
+      text-align: center;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+    p {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 14px;
       text-align: center;
     }
-    h1 { font-size: 20px; font-weight: 700; color: #f8fafc; }
-    p { font-size: 13px; color: #94a3b8; margin-top: 4px; }
     canvas {
-      width: min(92vw, 560px);
+      width: 100%;
       height: auto;
-      aspect-ratio: 520 / 660;
-      border-radius: 14px;
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.75);
-      background: #07080f;
+      aspect-ratio: 500 / 680;
+      border-radius: 16px;
+      background: #080911;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 15px rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .controls {
-      margin-top: 14px;
+      margin-top: 16px;
       display: flex;
-      gap: 10px;
+      gap: 12px;
+      width: 100%;
+      justify-content: center;
     }
     button {
-      background: rgba(255, 255, 255, 0.09);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 9px 20px;
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: #ffffff;
+      border: none;
+      padding: 12px 24px;
       border-radius: 999px;
       cursor: pointer;
-      font-size: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+      transition: all 0.25s ease;
     }
-    button:hover { background: rgba(255, 255, 255, 0.2); }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.5);
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+    }
+    button.secondary {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #e2e8f0;
+      box-shadow: none;
+    }
+    button.secondary:hover {
+      background: rgba(255, 255, 255, 0.16);
+      transform: translateY(-2px);
+    }
   </style>
 </head>
 <body>
-  <div class="title-box">
-    <h1>شموخ الأدهم - Rearing Black Stallion</h1>
-    <p>توليد حركي لجزيئات الحصان الأدهم يرفع نفسه للأعلى</p>
-  </div>
-  <canvas id="horseCanvas"></canvas>
-  <div class="controls">
-    <button id="riseBtn">ارفع الخيل</button>
-    <button id="resetBtn">إعادة البداية</button>
+  <div class="container">
+    <h1>شموخ الأدهم</h1>
+    <p>الأدهم يرفع نفسه شامخاً بجزيئات مضيئة وبريق ناري</p>
+    <canvas id="horseCanvas"></canvas>
+    <div class="controls">
+      <button id="riseBtn">ارفع الخيل 🐎</button>
+      <button id="resetBtn" class="secondary">إعادة الهبوط</button>
+    </div>
   </div>
 
   <script>
     const canvas = document.getElementById("horseCanvas");
     const ctx = canvas.getContext("2d");
 
-    const W = 520;
-    const H = 660;
+    const W = 500;
+    const H = 680;
     canvas.width = W;
     canvas.height = H;
 
-    // رسم قناع الحصان على Canvas مخفي لأخذ نقاط حقيقية من شكله
-    function sampleHorseTargets(count) {
-      const off = document.createElement("canvas");
-      off.width = W;
-      off.height = H;
-      const octx = off.getContext("2d");
+    let progress = 0;
+    let targetProgress = 1; // يبدأ بالارتفاع تلقائياً
+    let particles = [];
+    const particleCount = 280;
 
-      octx.fillStyle = "#000";
-      octx.fillRect(0, 0, W, H);
-      octx.fillStyle = "#fff";
-      octx.strokeStyle = "#fff";
-      octx.lineCap = "round";
-      octx.lineJoin = "round";
-
-      // الأرضية الصخرية
-      octx.beginPath();
-      octx.moveTo(70, 575);
-      octx.quadraticCurveTo(260, 558, 455, 576);
-      octx.lineTo(470, 608);
-      octx.lineTo(55, 608);
-      octx.closePath();
-      octx.fill();
-
-      // الجسم المائل للأعلى
-      octx.beginPath();
-      octx.moveTo(235, 435);
-      octx.quadraticCurveTo(305, 365, 352, 345);
-      octx.quadraticCurveTo(378, 392, 340, 455);
-      octx.quadraticCurveTo(285, 495, 235, 435);
-      octx.fill();
-
-      // الرقبة والرأس الشامخ
-      octx.beginPath();
-      octx.moveTo(240, 435);
-      octx.quadraticCurveTo(215, 315, 196, 200);
-      octx.lineTo(154, 178);
-      octx.lineTo(138, 195);
-      octx.lineTo(168, 224);
-      octx.lineTo(196, 365);
-      octx.lineTo(285, 395);
-      octx.closePath();
-      octx.fill();
-
-      // الأذنان
-      octx.beginPath();
-      octx.moveTo(195, 198);
-      octx.lineTo(190, 168);
-      octx.lineTo(205, 192);
-      octx.lineTo(210, 172);
-      octx.lineTo(215, 202);
-      octx.fill();
-
-      // العرف المتطاير
-      octx.lineWidth = 12;
-      for (let i = 0; i < 9; i++) {
-        const y0 = 205 + i * 18;
-        const x0 = 212 + i * 5;
-        octx.beginPath();
-        octx.moveTo(x0, y0);
-        octx.quadraticCurveTo(x0 + 36, y0 - 8, x0 + 58, y0 + 22);
-        octx.stroke();
-      }
-
-      // الذيل المنسدل
-      octx.lineWidth = 14;
-      octx.beginPath();
-      octx.moveTo(352, 365);
-      octx.quadraticCurveTo(422, 415, 436, 535);
-      octx.stroke();
-
-      octx.lineWidth = 8;
-      octx.beginPath();
-      octx.moveTo(360, 382);
-      octx.quadraticCurveTo(402, 455, 405, 545);
-      octx.stroke();
-
-      // القائمتين الخلفيتين المرتكزتين على الأرض
-      octx.lineWidth = 18;
-      octx.beginPath();
-      octx.moveTo(332, 430);
-      octx.lineTo(318, 502);
-      octx.lineTo(338, 572);
-      octx.stroke();
-
-      octx.lineWidth = 15;
-      octx.beginPath();
-      octx.moveTo(304, 442);
-      octx.lineTo(276, 505);
-      octx.lineTo(260, 570);
-      octx.stroke();
-
-      // القائمة الأمامية الأولى (مرفوعة ومثنية)
-      octx.lineWidth = 17;
-      octx.beginPath();
-      octx.moveTo(246, 392);
-      octx.lineTo(170, 336);
-      octx.lineTo(148, 268);
-      octx.lineTo(118, 255);
-      octx.stroke();
-
-      // القائمة الأمامية الثانية (مرفوعة للأعلى)
-      octx.lineWidth = 15;
-      octx.beginPath();
-      octx.moveTo(268, 382);
-      octx.lineTo(212, 326);
-      octx.lineTo(188, 286);
-      octx.stroke();
-
-      const img = octx.getImageData(0, 0, W, H).data;
-      const valid = [];
-      for (let y = 120; y < 610; y += 3) {
-        for (let x = 50; x < 480; x += 3) {
-          if (img[(y * W + x) * 4] > 128) {
-            valid.push({ x, y });
-          }
-        }
-      }
-
-      const targets = [];
-      for (let i = 0; i < count; i++) {
-        const pt = valid[Math.floor(Math.random() * valid.length)];
-        targets.push({
-          x: pt.x + (Math.random() - 0.5) * 3,
-          y: pt.y + (Math.random() - 0.5) * 3,
-          isGround: pt.y > 565,
-        });
-      }
-      return targets;
+    // تهيئة جزيئات البريق المتصاعدة
+    for (let i = 0; i < particleCount; i++) {
+      particles.push({
+        x: W / 2 + (Math.random() - 0.5) * 160,
+        y: H - 80 - Math.random() * 80,
+        vx: (Math.random() - 0.5) * 1.5,
+        vy: -Math.random() * 2.5 - 0.5,
+        size: Math.random() * 2.8 + 0.8,
+        alpha: Math.random() * 0.7 + 0.3,
+        color: Math.random() > 0.4 ? "rgba(147, 197, 253, " : "rgba(239, 180, 100, "
+      });
     }
 
-    const particleCount = 2400;
-    const targets = sampleHorseTargets(particleCount);
+    // دالة رسم الحصان الأدهم المفصلة
+    function drawDetailedHorse(c, riseY) {
+      c.save();
+      // الإزاحة للأعلى حسب التقدم (يرتفع للأعلى)
+      c.translate(0, -riseY);
 
-    const particles = targets.map((t) => {
-      const startX = W / 2 + (Math.random() - 0.5) * 190;
-      const startY = 575 + (Math.random() - 0.5) * 26;
+      // 1. الذيل الطويل المتدلي
+      c.fillStyle = "#06070a";
+      c.strokeStyle = "#0d1017";
+      c.lineWidth = 14;
+      c.beginPath();
+      c.moveTo(330, 370);
+      c.bezierCurveTo(400, 395, 425, 490, 395, 570);
+      c.bezierCurveTo(385, 580, 370, 560, 365, 520);
+      c.bezierCurveTo(360, 480, 345, 420, 325, 385);
+      c.closePath();
+      c.fill();
+      c.stroke();
 
-      let color;
-      if (t.isGround) {
-        const g = 28 + Math.floor(Math.random() * 26);
-        color = `rgb(${g + 12}, ${g + 6}, ${g})`;
-      } else {
-        const rim = t.y < 360 && Math.random() < 0.25;
-        if (rim) {
-          color = `rgb(${115 + Math.floor(Math.random() * 65)}, ${130 + Math.floor(Math.random() * 65)}, ${165 + Math.floor(Math.random() * 65)})`;
-        } else {
-          const v = 14 + Math.floor(Math.random() * 34);
-          color = `rgb(${v}, ${v + 3}, ${v + 12})`;
-        }
+      // خصلات الذيل الإضافية
+      c.strokeStyle = "#1a2232";
+      c.lineWidth = 2.5;
+      for (let i = 0; i < 5; i++) {
+        c.beginPath();
+        c.moveTo(335 + i * 2, 375);
+        c.bezierCurveTo(385 + i * 5, 410, 415 + i * 4, 500, 390 + i * 3, 565);
+        c.stroke();
       }
 
-      return {
-        sx: startX,
-        sy: startY,
-        tx: t.x,
-        ty: t.y,
-        x: startX,
-        y: startY,
-        size: 1.8 + Math.random() * 1.9,
-        color,
-        delay: Math.random() * 0.35,
-        duration: 0.75 + Math.random() * 0.55,
-      };
-    });
+      // 2. القائمتين الخلفيتين المرتكزتين على الأرض
+      // القائمة البعيدة (اليسرى)
+      c.fillStyle = "#090a0f";
+      c.beginPath();
+      c.moveTo(275, 415);
+      c.quadraticCurveTo(245, 470, 240, 520);
+      c.quadraticCurveTo(245, 565, 235, 575);
+      c.lineTo(250, 575);
+      c.quadraticCurveTo(265, 550, 265, 510);
+      c.quadraticCurveTo(275, 460, 298, 420);
+      c.closePath();
+      c.fill();
 
-    let riseActive = true;
-    let animStart = performance.now();
+      // القائمة القريبة (اليمنى) - مفصلة بعضلات فخذ قوية
+      c.fillStyle = "#0d1017";
+      c.beginPath();
+      c.moveTo(315, 390);
+      c.bezierCurveTo(310, 450, 295, 510, 305, 575); // الحافر
+      c.lineTo(325, 575);
+      c.bezierCurveTo(330, 560, 325, 515, 342, 460);
+      c.bezierCurveTo(350, 430, 345, 390, 325, 380);
+      c.closePath();
+      c.fill();
+      // حافر القائمة اليمنى
+      c.fillStyle = "#334155";
+      c.fillRect(305, 572, 20, 5);
 
-    function easeOutCubic(x) {
-      return 1 - Math.pow(1 - x, 3);
+      // 3. البطن والظهر والجذع (العضلات المفتولة)
+      c.fillStyle = "#0d1017";
+      c.beginPath();
+      c.moveTo(215, 385); // الصدر
+      c.bezierCurveTo(225, 435, 265, 465, 315, 415); // أسفل البطن
+      c.bezierCurveTo(345, 385, 340, 350, 320, 340); // الكفل والظهر
+      c.bezierCurveTo(290, 325, 250, 315, 215, 350); // الكتف
+      c.closePath();
+      c.fill();
+
+      // 4. الرقبة العريضة المقوسة للأعلى
+      c.fillStyle = "#0e111a";
+      c.beginPath();
+      c.moveTo(215, 355);
+      c.bezierCurveTo(175, 255, 175, 185, 168, 140); // مقدمة الرقبة
+      c.bezierCurveTo(158, 125, 148, 115, 128, 110); // الخط السفلي للفك
+      c.lineTo(135, 135);
+      c.bezierCurveTo(168, 145, 185, 175, 202, 215);
+      c.bezierCurveTo(225, 265, 245, 315, 255, 350); // أعلى الكتف
+      c.closePath();
+      c.fill();
+
+      // 5. الرأس الشامخ
+      c.fillStyle = "#090c12";
+      c.beginPath();
+      c.moveTo(170, 140);
+      c.bezierCurveTo(175, 115, 165, 100, 135, 95); // مقدمة الرأس
+      c.lineTo(115, 115); // الأنف والخطم
+      c.bezierCurveTo(112, 125, 122, 135, 135, 138); // الفم والذقن
+      c.lineTo(155, 145);
+      c.closePath();
+      c.fill();
+
+      // الأذنان
+      c.beginPath();
+      c.moveTo(165, 100);
+      c.lineTo(162, 72);
+      c.lineTo(172, 92);
+      c.lineTo(176, 75);
+      c.lineTo(182, 98);
+      c.closePath();
+      c.fill();
+
+      // العين اللامعة
+      c.fillStyle = "#38bdf8";
+      c.beginPath();
+      c.arc(148, 115, 1.8, 0, Math.PI * 2);
+      c.fill();
+
+      // 6. العرف المتطاير (Windblown Mane)
+      c.fillStyle = "#06080d";
+      c.strokeStyle = "#1e293b";
+      c.lineWidth = 2;
+      for (let i = 0; i < 11; i++) {
+        const my = 100 + i * 18;
+        const mx = 172 + i * 6;
+        c.beginPath();
+        c.moveTo(mx, my);
+        c.quadraticCurveTo(mx + 35, my - 15, mx + 45, my + 15);
+        c.quadraticCurveTo(mx + 20, my + 10, mx, my);
+        c.fill();
+        c.stroke();
+      }
+
+      // 7. القائمتان الأماميتان المرفوعتان في الهواء (Rearing legs)
+      // القائمة البعيدة (اليسرى)
+      c.fillStyle = "#090b11";
+      c.beginPath();
+      c.moveTo(225, 350);
+      c.bezierCurveTo(175, 315, 150, 275, 130, 220); // الساعد
+      c.bezierCurveTo(115, 215, 95, 235, 90, 255); // الركبة المثنية والحافر
+      c.lineTo(105, 260);
+      c.bezierCurveTo(125, 240, 135, 245, 148, 265);
+      c.bezierCurveTo(165, 305, 195, 335, 220, 360);
+      c.closePath();
+      c.fill();
+      // حافر القائمة اليسرى
+      c.fillStyle = "#475569";
+      c.fillRect(88, 250, 12, 8);
+
+      // القائمة القريبة (اليمنى) - أكثر بروزاً وتفصيلاً
+      c.fillStyle = "#121824";
+      c.beginPath();
+      c.moveTo(235, 360);
+      c.bezierCurveTo(190, 320, 160, 260, 142, 215); // الكتف للركبة
+      c.bezierCurveTo(125, 205, 105, 225, 102, 245); // الركبة والحافر المرفوع
+      c.lineTo(116, 250);
+      c.bezierCurveTo(135, 230, 145, 235, 158, 255);
+      c.bezierCurveTo(175, 295, 210, 345, 235, 370);
+      c.closePath();
+      c.fill();
+      // حافر القائمة اليمنى المرفوعة
+      c.fillStyle = "#64748b";
+      c.fillRect(100, 240, 13, 8);
+
+      // 8. لمسات إضاءة عضلية على جسم الخيل (Rim Highlights)
+      c.strokeStyle = "rgba(147, 197, 253, 0.45)";
+      c.lineWidth = 2.5;
+
+      // خط الرقبة والكتف اللامع
+      c.beginPath();
+      c.moveTo(170, 140);
+      c.bezierCurveTo(176, 175, 190, 235, 215, 345);
+      c.stroke();
+
+      // خط الظهر والورك
+      c.beginPath();
+      c.moveTo(250, 348);
+      c.bezierCurveTo(285, 328, 315, 338, 322, 350);
+      c.stroke();
+
+      c.restore();
+    }
+
+    // رسم الأرضية الصخرية الصلبة
+    function drawGround(c) {
+      c.save();
+      // صخرة طبيعية
+      const grad = c.createLinearGradient(0, 560, 0, 640);
+      grad.addColorStop(0, "#1e2230");
+      grad.addColorStop(0.4, "#131620");
+      grad.addColorStop(1, "#090a10");
+
+      c.fillStyle = grad;
+      c.beginPath();
+      c.moveTo(60, 580);
+      c.quadraticCurveTo(150, 560, 260, 565);
+      c.quadraticCurveTo(370, 560, 440, 580);
+      c.lineTo(460, 625);
+      c.lineTo(40, 625);
+      c.closePath();
+      c.fill();
+
+      // حواف صخرية
+      c.strokeStyle = "#334155";
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(60, 580);
+      c.quadraticCurveTo(150, 560, 260, 565);
+      c.quadraticCurveTo(370, 560, 440, 580);
+      c.stroke();
+
+      c.restore();
     }
 
     function drawSky(now) {
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, "#0b1020");
-      grad.addColorStop(0.65, "#151929");
-      grad.addColorStop(1, "#07070c");
-      ctx.fillStyle = grad;
+      // خلفية دراماتيكية ملونة
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#080c18");
+      sky.addColorStop(0.4, "#0c1328");
+      sky.addColorStop(0.75, "#121932");
+      sky.addColorStop(1, "#05060b");
+      ctx.fillStyle = sky;
       ctx.fillRect(0, 0, W, H);
 
-      // هالة خفيفة خلف الحصان
-      const glow = ctx.createRadialGradient(255, 340, 20, 255, 340, 230);
-      glow.addColorStop(0, "rgba(120, 150, 210, 0.14)");
-      glow.addColorStop(1, "rgba(120, 150, 210, 0)");
+      // هالة ضوئية خلف الخيل
+      const glow = ctx.createRadialGradient(240, 240, 30, 240, 240, 280);
+      glow.addColorStop(0, "rgba(59, 130, 246, 0.16)");
+      glow.addColorStop(0.5, "rgba(147, 197, 253, 0.06)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      // غبار خفيف حول الحوافر
-      const pulse = 0.08 + 0.04 * Math.sin(now * 0.003);
-      ctx.fillStyle = `rgba(160, 130, 100, ${pulse})`;
-      ctx.beginPath();
-      ctx.ellipse(295, 572, 85, 16, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // نجوم صغيرة متلألئة في الخلفية
+      ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+      for (let i = 0; i < 35; i++) {
+        const sx = (Math.sin(i * 123.45) * 0.5 + 0.5) * W;
+        const sy = (Math.cos(i * 543.21) * 0.5 + 0.5) * (H - 200);
+        ctx.fillRect(sx, sy, 1.2, 1.2);
+      }
+    }
+
+    function updateParticles(riseY) {
+      particles.forEach(p => {
+        p.y += p.vy;
+        p.x += p.vx + Math.sin(p.y * 0.05) * 0.5;
+
+        // إذا خرجت الجزيئات، تعود للأسفل قرب الحوافر
+        if (p.y < 80) {
+          p.y = H - 75 - Math.random() * 50 - riseY;
+          p.x = W / 2 + (Math.random() - 0.5) * 150;
+        }
+
+        ctx.fillStyle = p.color + p.alpha + ")";
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      });
     }
 
     function loop(now) {
+      // تسارع التقدم نحو الهدف
+      progress += (targetProgress - progress) * 0.065;
+      const riseY = progress * 72; // مقدار الارتفاع للأعلى بالبكسل
+
       drawSky(now);
+      drawGround(ctx);
 
-      const elapsed = (now - animStart) / 1000;
+      // تحديث ورسم جزيئات البريق
+      updateParticles(riseY);
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        if (riseActive) {
-          const local = Math.max(0, Math.min(1, (elapsed - p.delay) / p.duration));
-          const e = easeOutCubic(local);
-          p.x = p.sx + (p.tx - p.sx) * e;
-          p.y = p.sy + (p.ty - p.sy) * e;
-        } else {
-          p.x = p.sx;
-          p.y = p.sy;
-        }
-        ctx.fillStyle = p.color;
-        ctx.fillRect(p.x, p.y, p.size, p.size);
-      }
+      // رسم الحصان الأدهم الواضح
+      drawDetailedHorse(ctx, riseY);
 
       requestAnimationFrame(loop);
     }
 
     document.getElementById("riseBtn").onclick = () => {
-      riseActive = true;
-      animStart = performance.now();
+      targetProgress = 1;
     };
 
     document.getElementById("resetBtn").onclick = () => {
-      riseActive = false;
-      particles.forEach((p) => {
-        p.x = p.sx;
-        p.y = p.sy;
-      });
+      targetProgress = 0;
     };
 
     requestAnimationFrame(loop);
