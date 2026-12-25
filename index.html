@@ -1,171 +1,110 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>باقة فيّ</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: radial-gradient(circle at center, #141418 0%, #050507 100%);
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    canvas {
-      width: min(92vw, 540px);
-      height: min(92vh, 720px);
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
-    }
-  </style>
-</head>
-<body>
-  <canvas id="scene" width="96" height="128"></canvas>
-  <script>
-    const canvas = document.getElementById("scene");
-    const ctx = canvas.getContext("2d");
+import numpy as np
+import matplotlib.pyplot as plt
 
-    const PALETTE = {
-      blackWrapDark: "#111216",
-      blackWrapMid: "#1e2027",
-      blackWrapHi: "#323540",
-      stemDark: "#194d25",
-      stemMid: "#2b7a38",
-      stemHi: "#48a852",
-      roseDark: "#690714",
-      roseMid: "#b81226",
-      roseBright: "#e62238",
-      roseHi: "#ff6b7a",
-      ribbonDark: "#7a0918",
-      ribbonMid: "#d1152c",
-      ribbonHi: "#ff5c70"
-    };
+rng = np.random.default_rng(42)
 
-    function px(x, y, color) {
-      ctx.fillStyle = color;
-      ctx.fillRect(Math.floor(x), Math.floor(y), 1, 1);
-    }
+def smoothstep(edge0, edge1, x):
+    t = np.clip((x - edge0) / (edge1 - edge0 + 1e-9), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
 
-    function drawPixelFlower(cx, cy, t, phase) {
-      const bob = Math.round(Math.sin(t * 1.6 + phase) * 1.2);
-      const y0 = cy + bob;
-      const shape = [
-        "..RRRR..",
-        ".RHHHHR.",
-        "RBBBBBRR",
-        "RBDBBDRR",
-        "RDDDDDDR",
-        ".RDDDDDR",
-        "..DDDD.."
-      ];
-      for (let r = 0; r < shape.length; r++) {
-        for (let c = 0; c < shape[r].length; c++) {
-          const ch = shape[r][c];
-          if (ch === ".") continue;
-          let color = PALETTE.roseMid;
-          if (ch === "H") color = PALETTE.roseHi;
-          else if (ch === "B") color = PALETTE.roseBright;
-          else if (ch === "D") color = PALETTE.roseDark;
-          px(cx - 4 + c, y0 - 3 + r, color);
-        }
-      }
-    }
+def make_lily(center, direction, scale=1.0, petals=6):
+    d = np.asarray(direction, dtype=float)
+    d /= np.linalg.norm(d)
+    up = np.array([0.0, 0.0, 1.0])
+    if abs(np.dot(d, up)) > 0.95:
+        up = np.array([1.0, 0.0, 0.0])
+    u = np.cross(up, d); u /= np.linalg.norm(u)
+    v = np.cross(d, u)
 
-    function drawBouquet(t) {
-      // Stems / leaves
-      const stems = [
-        [44, 48], [46, 52], [48, 56], [50, 60], [52, 64],
-        [38, 50], [40, 54], [42, 58], [54, 54], [56, 58]
-      ];
-      for (const [sx, sy] of stems) {
-        px(sx, sy, PALETTE.stemDark);
-        px(sx + 1, sy, PALETTE.stemMid);
-        px(sx, sy + 1, PALETTE.stemHi);
-      }
+    pts, cols = [], []
+    for k in range(petals):
+        ang = 2 * np.pi * k / petals + rng.normal(0, 0.08)
+        dir_xy = np.cos(ang) * u + np.sin(ang) * v
+        t = np.linspace(0, 1, 28)
+        for ti in t:
+            # تقوس البتلة للخارج ثم للداخل قليلاً
+            rad = (0.15 + 1.35 * (ti ** 0.85) - 0.35 * (ti ** 2.4)) * scale
+            z = (0.2 + 1.25 * np.sin(ti * np.pi * 0.62)) * scale
+            width = np.sin(ti * np.pi) * 0.42 * scale
+            for wi in np.linspace(-width, width, 9):
+                p = center + d * z + dir_xy * (rad + 0.08 * np.cos(wi * 4)) + np.cross(d, dir_xy) * wi
+                pts.append(p)
+                # تدرج وردي مع قلب أفتح وعروق أغمق
+                stripe = np.exp(-((wi / (width + 1e-6)) ** 2) * 18.0)
+                base = np.array([0.96, 0.68, 0.80])
+                tip = np.array([1.00, 0.93, 0.96])
+                vein = np.array([0.62, 0.16, 0.34])
+                c = (1 - ti) * tip + ti * base
+                c = c * (1 - 0.45 * stripe * smoothstep(0.1, 0.7, ti)) + vein * (0.15 * stripe * ti)
+                cols.append(np.clip(c, 0, 1))
+    return np.array(pts), np.array(cols)
 
-      // Black bouquet wrap cone
-      for (let y = 54; y <= 104; y++) {
-        const progress = (y - 54) / 50;
-        const halfW = Math.round(24 - progress * 15);
-        const cx = 48;
-        for (let x = cx - halfW; x <= cx + halfW; x++) {
-          let col = PALETTE.blackWrapMid;
-          if (x === cx - halfW || x === cx + halfW || y === 104) col = PALETTE.blackWrapDark;
-          else if (x < cx - halfW + 4) col = PALETTE.blackWrapHi;
-          px(x, y, col);
-        }
-      }
+def make_bouquet():
+    all_pts, all_cols = [], []
 
-      // Red ribbon & bow
-      for (let y = 84; y <= 90; y++) {
-        for (let x = 35; x <= 61; x++) {
-          px(x, y, y === 84 ? PALETTE.ribbonHi : y === 90 ? PALETTE.ribbonDark : PALETTE.ribbonMid);
-        }
-      }
-      // Left & right bow loops
-      const bow = [
-        [33, 86], [34, 85], [35, 86], [34, 87], [32, 88], [31, 90],
-        [63, 86], [62, 85], [61, 86], [62, 87], [64, 88], [65, 90],
-        [47, 87], [48, 87], [49, 87], [48, 88]
-      ];
-      for (const [bx, by] of bow) px(bx, by, PALETTE.ribbonHi);
+    # 1) السيقان والأوراق الخضراء
+    stem_dirs = [
+        np.array([0.0, 0.0, 1.0]),
+        np.array([0.35, 0.15, 0.92]),
+        np.array([-0.35, 0.10, 0.93]),
+        np.array([0.10, -0.35, 0.93]),
+        np.array([-0.15, -0.30, 0.94]),
+    ]
+    for sd in stem_dirs:
+        sd = sd / np.linalg.norm(sd)
+        ts = np.linspace(0, 3.2, 60)
+        for t in ts:
+            p = sd * t + rng.normal(0, 0.03, 3)
+            all_pts.append(p)
+            all_cols.append([0.18, 0.42, 0.22])
 
-      // Red flowers cluster
-      const flowers = [
-        [34, 43, 0.0], [48, 38, 0.8], [62, 43, 1.6],
-        [29, 52, 2.4], [42, 49, 3.2], [55, 49, 4.0], [67, 52, 4.8],
-        [48, 56, 5.5]
-      ];
-      for (const [fx, fy, ph] of flowers) {
-        drawPixelFlower(fx, fy, t, ph);
-      }
-    }
+    # 2) رؤوس الزنابق
+    flowers = [
+        (np.array([0.0, 0.0, 3.3]),   np.array([0.0, 0.05, 1.0]),   1.05),
+        (np.array([1.15, 0.45, 2.9]),  np.array([0.45, 0.18, 0.87]),  0.95),
+        (np.array([-1.15, 0.35, 2.9]), np.array([-0.45, 0.12, 0.88]), 0.95),
+        (np.array([0.35, -1.10, 2.8]), np.array([0.12, -0.45, 0.88]), 0.90),
+        (np.array([-0.55, -0.95, 2.7]),np.array([-0.22, -0.38, 0.90]), 0.88),
+    ]
+    for center, direction, sc in flowers:
+        p, c = make_lily(center, direction, scale=sc)
+        all_pts.append(p)
+        all_cols.append(c)
 
-    const butterflies = Array.from({ length: 18 }, (_, i) => ({
-      x: (i * 19 + 7) % 96,
-      y: (i * 23 + 11) % 128,
-      speedY: 0.14 + (i % 4) * 0.06,
-      phase: i * 0.9
-    }));
+    # 3) ورق التغليف المخروطي
+    hs = np.linspace(-2.4, 0.6, 45)
+    for h in hs:
+        r = 0.45 + 1.55 * smoothstep(-2.4, 0.6, h)
+        angs = np.linspace(0, 2 * np.pi, 55)
+        for a in angs:
+            # فتحة أمامية خفيفة لإبراز الباقة
+            if np.sin(a) < -0.55 and h > -0.8:
+                continue
+            p = np.array([r * np.cos(a), r * np.sin(a), h])
+            all_pts.append(p)
+            shade = 0.78 + 0.15 * np.cos(a)
+            all_cols.append(np.clip(np.array([0.86, 0.74, 0.79]) * shade, 0, 1))
 
-    function drawButterflies(t) {
-      for (const b of butterflies) {
-        b.y -= b.speedY;
-        if (b.y < 2) b.y = 124;
-        const flap = Math.sin(t * 9 + b.phase) > 0;
-        const x = Math.round(b.x + Math.sin(t * 2.2 + b.phase) * 2.5);
-        const y = Math.round(b.y);
+    # 4) فراشة زرقاء أعلى الباقة
+    bf_center = np.array([1.4, 0.6, 4.4])
+    for side in (-1, 1):
+        for u in np.linspace(0, 1, 14):
+            for v in np.linspace(-0.6, 0.6, 10):
+                wing = bf_center + np.array([side * (0.1 + 0.55 * u), v * 0.45, 0.25 * np.sin(u * np.pi)])
+                all_pts.append(wing)
+                all_cols.append([0.15, 0.45, 0.92] if u > 0.25 else [0.08, 0.12, 0.25])
 
-        px(x, y, PALETTE.roseDark);
-        if (flap) {
-          px(x - 1, y - 1, PALETTE.roseBright);
-          px(x + 1, y - 1, PALETTE.roseBright);
-          px(x - 1, y + 1, PALETTE.roseHi);
-          px(x + 1, y + 1, PALETTE.roseHi);
-        } else {
-          px(x - 1, y, PALETTE.roseMid);
-          px(x + 1, y, PALETTE.roseMid);
-        }
-      }
-    }
+    return np.vstack(all_pts), np.vstack(all_cols)
 
-    let start = performance.now();
-    function loop(now) {
-      const t = (now - start) / 1000;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawBouquet(t);
-      drawButterflies(t);
-      requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
-  </script>
-</body>
-</html>
+pts, cols = make_bouquet()
+
+# تقريب الإحداثيات لإعطاء مظهر فوكسل/مربعات قريب من الفيديو
+voxel_pts = np.round(pts * 4.0) / 4.0
+
+fig = plt.figure(figsize=(7, 9), facecolor="#0b0b0f")
+ax = fig.add_subplot(111, projection="3d", facecolor="#0b0b0f")
+ax.scatter(voxel_pts[:, 0], voxel_pts[:, 1], voxel_pts[:, 2], c=cols, marker="s", s=26, linewidths=0)
+ax.set_axis_off()
+ax.view_init(elev=16, azim=35)
+plt.tight_layout()
+plt.show()
