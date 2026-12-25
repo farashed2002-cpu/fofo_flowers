@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>شموخ الأدهم - Black Stallion Rearing</title>
+  <title>شموخ الأدهم - Rearing Black Stallion</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -16,49 +16,37 @@
       justify-content: center;
       min-height: 100vh;
       overflow: hidden;
-    }
-    canvas {
-      max-width: 95vw;
-      max-height: 80vh;
-      border-radius: 12px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
-      background: #07070d;
+      padding: 16px;
     }
     .title-box {
       margin-bottom: 12px;
       text-align: center;
     }
-    h1 {
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      color: #f1f5f9;
-      text-shadow: 0 2px 8px rgba(0,0,0,0.5);
-    }
-    p {
-      font-size: 13px;
-      color: #94a3b8;
+    h1 { font-size: 20px; font-weight: 700; color: #f8fafc; }
+    p { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+    canvas {
+      width: min(92vw, 560px);
+      height: auto;
+      aspect-ratio: 520 / 660;
+      border-radius: 14px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.75);
+      background: #07080f;
     }
     .controls {
-      margin-top: 15px;
+      margin-top: 14px;
       display: flex;
-      gap: 12px;
+      gap: 10px;
     }
     button {
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.09);
       color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      padding: 10px 22px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 9px 20px;
       border-radius: 999px;
       cursor: pointer;
       font-size: 14px;
-      font-weight: 500;
-      transition: all 0.2s;
     }
-    button:hover {
-      background: rgba(255, 255, 255, 0.2);
-      transform: translateY(-2px);
-    }
+    button:hover { background: rgba(255, 255, 255, 0.2); }
   </style>
 </head>
 <body>
@@ -68,7 +56,7 @@
   </div>
   <canvas id="horseCanvas"></canvas>
   <div class="controls">
-    <button id="riseBtn">ارفع الخيل 🐎</button>
+    <button id="riseBtn">ارفع الخيل</button>
     <button id="resetBtn">إعادة البداية</button>
   </div>
 
@@ -76,139 +64,243 @@
     const canvas = document.getElementById("horseCanvas");
     const ctx = canvas.getContext("2d");
 
-    const W = 500;
-    const H = 650;
+    const W = 520;
+    const H = 660;
     canvas.width = W;
     canvas.height = H;
 
-    const particles = [];
-    const particleCount = 1800;
+    // رسم قناع الحصان على Canvas مخفي لأخذ نقاط حقيقية من شكله
+    function sampleHorseTargets(count) {
+      const off = document.createElement("canvas");
+      off.width = W;
+      off.height = H;
+      const octx = off.getContext("2d");
 
-    // بنية الحصان الهيكلية (نقاط التحكم للوقوف والارتفاع)
-    class Particle {
-      constructor() {
-        this.reset();
-      }
-
-      reset() {
-        // نقطة البداية على الأرض
-        this.x = W / 2 + (Math.random() - 0.5) * 80;
-        this.y = H - 50 - Math.random() * 60;
-        
-        // الأهداف النهائية (شكل الحصان واقف على قائمتيه الخلفيتين)
-        const t = Math.random();
-        let tx = W / 2;
-        let ty = H - 150;
-
-        if (t < 0.15) { // القائمتين الخلفيتين والأرض
-          tx = W / 2 - 25 + (Math.random() - 0.5) * 40;
-          ty = H - 90 - Math.random() * 80;
-        } else if (t < 0.45) { // الجذع والبطن الممتد للأعلى
-          tx = W / 2 - 20 + t * 40 - Math.random() * 15;
-          ty = H - 160 - (t - 0.15) * 350;
-        } else if (t < 0.70) { // الرقبة والرأس الشامخ
-          tx = W / 2 - 40 - (t - 0.45) * 60 + (Math.random() - 0.5) * 15;
-          ty = H - 380 - (t - 0.45) * 450;
-        } else if (t < 0.88) { // القائمتين الأماميتين المرفوعتين في الهواء
-          const isLeft = Math.random() > 0.5;
-          tx = W / 2 - 90 - (isLeft ? 30 : 0) + (Math.random() - 0.5) * 15;
-          ty = H - 320 - (t - 0.70) * 320;
-        } else { // العرف والذيل المتطاير
-          const isTail = Math.random() > 0.4;
-          if (isTail) {
-            tx = W / 2 + 50 + (Math.random() - 0.5) * 30;
-            ty = H - 110 - Math.random() * 120;
-          } else { // العرف المتطاير
-            tx = W / 2 - 20 + (Math.random() - 0.5) * 25;
-            ty = H - 430 - Math.random() * 80;
-          }
-        }
-
-        this.targetX = tx;
-        this.targetY = ty;
-        this.size = Math.random() * 2.8 + 1.2;
-
-        // تدرج ألوان الحصان الأدهم (أسود، كحلي داكن، رمادي دافئ للإضاءة)
-        const shade = Math.random();
-        if (shade < 0.6) {
-          this.r = Math.floor(10 + Math.random() * 15);
-          this.g = Math.floor(12 + Math.random() * 15);
-          this.b = Math.floor(18 + Math.random() * 22);
-        } else if (shade < 0.85) {
-          this.r = Math.floor(25 + Math.random() * 30);
-          this.g = Math.floor(30 + Math.random() * 35);
-          this.b = Math.floor(45 + Math.random() * 45);
-        } else { // بريق الإضاءة على الحافة
-          this.r = Math.floor(80 + Math.random() * 60);
-          this.g = Math.floor(90 + Math.random() * 60);
-          this.b = Math.floor(115 + Math.random() * 65);
-        }
-
-        this.speed = 0.015 + Math.random() * 0.025;
-        this.progress = 0;
-        this.active = false;
-        this.delay = Math.random() * 50;
-      }
-
-      update(riseActive) {
-        if (!riseActive) return;
-        if (this.delay > 0) {
-          this.delay--;
-          return;
-        }
-        if (this.progress < 1) {
-          this.progress += this.speed;
-          if (this.progress > 1) this.progress = 1;
-        }
-        // حركة الرفع للأعلى بانسيابية
-        const ease = 1 - Math.pow(1 - this.progress, 3);
-        this.curX = this.x + (this.targetX - this.x) * ease;
-        this.curY = this.y + (this.targetY - this.y) * ease;
-      }
-
-      draw() {
-        const x = this.progress > 0 ? this.curX : this.x;
-        const y = this.progress > 0 ? this.curY : this.y;
-        ctx.fillStyle = `rgb(${this.r}, ${this.g}, ${this.b})`;
-        ctx.fillRect(x, y, this.size, this.size);
-      }
-    }
-
-    // إنشاء الجزيئات
-    for (let i = 0; i < particleCount; i++) {
-      particles.push(new Particle());
-    }
-
-    let riseActive = false;
-
-    function animate() {
-      // خلفية ليلية خفيفة مع تراب خفيف أسفل الحصان
-      ctx.fillStyle = "#050508";
-      ctx.fillRect(0, 0, W, H);
+      octx.fillStyle = "#000";
+      octx.fillRect(0, 0, W, H);
+      octx.fillStyle = "#fff";
+      octx.strokeStyle = "#fff";
+      octx.lineCap = "round";
+      octx.lineJoin = "round";
 
       // الأرضية الصخرية
-      ctx.fillStyle = "#121218";
-      ctx.fillRect(W / 2 - 140, H - 75, 280, 25);
+      octx.beginPath();
+      octx.moveTo(70, 575);
+      octx.quadraticCurveTo(260, 558, 455, 576);
+      octx.lineTo(470, 608);
+      octx.lineTo(55, 608);
+      octx.closePath();
+      octx.fill();
 
-      // رسم وتحديث الجزيئات
-      particles.forEach(p => {
-        p.update(riseActive);
-        p.draw();
-      });
+      // الجسم المائل للأعلى
+      octx.beginPath();
+      octx.moveTo(235, 435);
+      octx.quadraticCurveTo(305, 365, 352, 345);
+      octx.quadraticCurveTo(378, 392, 340, 455);
+      octx.quadraticCurveTo(285, 495, 235, 435);
+      octx.fill();
 
-      requestAnimationFrame(animate);
+      // الرقبة والرأس الشامخ
+      octx.beginPath();
+      octx.moveTo(240, 435);
+      octx.quadraticCurveTo(215, 315, 196, 200);
+      octx.lineTo(154, 178);
+      octx.lineTo(138, 195);
+      octx.lineTo(168, 224);
+      octx.lineTo(196, 365);
+      octx.lineTo(285, 395);
+      octx.closePath();
+      octx.fill();
+
+      // الأذنان
+      octx.beginPath();
+      octx.moveTo(195, 198);
+      octx.lineTo(190, 168);
+      octx.lineTo(205, 192);
+      octx.lineTo(210, 172);
+      octx.lineTo(215, 202);
+      octx.fill();
+
+      // العرف المتطاير
+      octx.lineWidth = 12;
+      for (let i = 0; i < 9; i++) {
+        const y0 = 205 + i * 18;
+        const x0 = 212 + i * 5;
+        octx.beginPath();
+        octx.moveTo(x0, y0);
+        octx.quadraticCurveTo(x0 + 36, y0 - 8, x0 + 58, y0 + 22);
+        octx.stroke();
+      }
+
+      // الذيل المنسدل
+      octx.lineWidth = 14;
+      octx.beginPath();
+      octx.moveTo(352, 365);
+      octx.quadraticCurveTo(422, 415, 436, 535);
+      octx.stroke();
+
+      octx.lineWidth = 8;
+      octx.beginPath();
+      octx.moveTo(360, 382);
+      octx.quadraticCurveTo(402, 455, 405, 545);
+      octx.stroke();
+
+      // القائمتين الخلفيتين المرتكزتين على الأرض
+      octx.lineWidth = 18;
+      octx.beginPath();
+      octx.moveTo(332, 430);
+      octx.lineTo(318, 502);
+      octx.lineTo(338, 572);
+      octx.stroke();
+
+      octx.lineWidth = 15;
+      octx.beginPath();
+      octx.moveTo(304, 442);
+      octx.lineTo(276, 505);
+      octx.lineTo(260, 570);
+      octx.stroke();
+
+      // القائمة الأمامية الأولى (مرفوعة ومثنية)
+      octx.lineWidth = 17;
+      octx.beginPath();
+      octx.moveTo(246, 392);
+      octx.lineTo(170, 336);
+      octx.lineTo(148, 268);
+      octx.lineTo(118, 255);
+      octx.stroke();
+
+      // القائمة الأمامية الثانية (مرفوعة للأعلى)
+      octx.lineWidth = 15;
+      octx.beginPath();
+      octx.moveTo(268, 382);
+      octx.lineTo(212, 326);
+      octx.lineTo(188, 286);
+      octx.stroke();
+
+      const img = octx.getImageData(0, 0, W, H).data;
+      const valid = [];
+      for (let y = 120; y < 610; y += 3) {
+        for (let x = 50; x < 480; x += 3) {
+          if (img[(y * W + x) * 4] > 128) {
+            valid.push({ x, y });
+          }
+        }
+      }
+
+      const targets = [];
+      for (let i = 0; i < count; i++) {
+        const pt = valid[Math.floor(Math.random() * valid.length)];
+        targets.push({
+          x: pt.x + (Math.random() - 0.5) * 3,
+          y: pt.y + (Math.random() - 0.5) * 3,
+          isGround: pt.y > 565,
+        });
+      }
+      return targets;
+    }
+
+    const particleCount = 2400;
+    const targets = sampleHorseTargets(particleCount);
+
+    const particles = targets.map((t) => {
+      const startX = W / 2 + (Math.random() - 0.5) * 190;
+      const startY = 575 + (Math.random() - 0.5) * 26;
+
+      let color;
+      if (t.isGround) {
+        const g = 28 + Math.floor(Math.random() * 26);
+        color = `rgb(${g + 12}, ${g + 6}, ${g})`;
+      } else {
+        const rim = t.y < 360 && Math.random() < 0.25;
+        if (rim) {
+          color = `rgb(${115 + Math.floor(Math.random() * 65)}, ${130 + Math.floor(Math.random() * 65)}, ${165 + Math.floor(Math.random() * 65)})`;
+        } else {
+          const v = 14 + Math.floor(Math.random() * 34);
+          color = `rgb(${v}, ${v + 3}, ${v + 12})`;
+        }
+      }
+
+      return {
+        sx: startX,
+        sy: startY,
+        tx: t.x,
+        ty: t.y,
+        x: startX,
+        y: startY,
+        size: 1.8 + Math.random() * 1.9,
+        color,
+        delay: Math.random() * 0.35,
+        duration: 0.75 + Math.random() * 0.55,
+      };
+    });
+
+    let riseActive = true;
+    let animStart = performance.now();
+
+    function easeOutCubic(x) {
+      return 1 - Math.pow(1 - x, 3);
+    }
+
+    function drawSky(now) {
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, "#0b1020");
+      grad.addColorStop(0.65, "#151929");
+      grad.addColorStop(1, "#07070c");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // هالة خفيفة خلف الحصان
+      const glow = ctx.createRadialGradient(255, 340, 20, 255, 340, 230);
+      glow.addColorStop(0, "rgba(120, 150, 210, 0.14)");
+      glow.addColorStop(1, "rgba(120, 150, 210, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, H);
+
+      // غبار خفيف حول الحوافر
+      const pulse = 0.08 + 0.04 * Math.sin(now * 0.003);
+      ctx.fillStyle = `rgba(160, 130, 100, ${pulse})`;
+      ctx.beginPath();
+      ctx.ellipse(295, 572, 85, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function loop(now) {
+      drawSky(now);
+
+      const elapsed = (now - animStart) / 1000;
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (riseActive) {
+          const local = Math.max(0, Math.min(1, (elapsed - p.delay) / p.duration));
+          const e = easeOutCubic(local);
+          p.x = p.sx + (p.tx - p.sx) * e;
+          p.y = p.sy + (p.ty - p.sy) * e;
+        } else {
+          p.x = p.sx;
+          p.y = p.sy;
+        }
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+
+      requestAnimationFrame(loop);
     }
 
     document.getElementById("riseBtn").onclick = () => {
       riseActive = true;
+      animStart = performance.now();
     };
 
     document.getElementById("resetBtn").onclick = () => {
       riseActive = false;
-      particles.forEach(p => p.reset());
+      particles.forEach((p) => {
+        p.x = p.sx;
+        p.y = p.sy;
+      });
     };
 
-    animate();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
